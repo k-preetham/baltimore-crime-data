@@ -1,0 +1,41 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@400;700;800&display=swap');
+
+:root {
+  --bg: #07090c;
+  --surface: #0d1117;
+  --border: #1a232d;
+  --accent: #e63946;
+  --gold: #ffd166;
+  --teal: #06d6a0;
+  --blue: #58a6e6;
+  --text: #cdd9e5;
+  --muted: #4d6173;
+  --ff-head: 'Syne', sans-serif;
+  --ff-mono: 'IBM Plex Mono', monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ff-mono);
+  font-size: 12px;
+}
+
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}

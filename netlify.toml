@@ -1,0 +1,10 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Vite/SPA routing (safe even if single page)
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+

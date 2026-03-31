@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Baltimore Crime Intelligence</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<style>
+:root {
+  --bg:      #07090c;
+  --surface: #0d1117;
+  --border:  #1a232d;
+  --accent:  #e63946;
+  --gold:    #ffd166;
+  --teal:    #06d6a0;
+  --blue:    #58a6e6;
+  --text:    #cdd9e5;
+  --muted:   #4d6173;
+  --ff-head: 'Syne', sans-serif;
+  --ff-mono: 'IBM Plex Mono', monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--ff-mono); font-size: 12px;
+  display: flex; flex-direction: column; min-height: 100vh;
+}
+
+/* LOADER */
+#loader {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 20px;
+}
+.loader-title { font-family: var(--ff-head); font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+.loader-title span { color: var(--accent); }
+.progress-track { width: 320px; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width .3s ease; }
+.loader-sub { color: var(--muted); font-size: 11px; }
+#loader.done { opacity: 0; pointer-events: none; transition: opacity .5s ease; }
+
+/* HEADER */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px; border-bottom: 1px solid var(--border);
+  background: var(--surface); flex-shrink: 0;
+}
+.logo { font-family: var(--ff-head); font-size: 18px; font-weight: 800; letter-spacing: -.5px; display: flex; align-items: center; gap: 8px; }
+.logo-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); }
+.header-meta { color: var(--muted); font-size: 10px; text-align: right; line-height: 2; }
+.header-meta b { color: var(--gold); }
+
+/* FILTERS */
+.filters {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  padding: 11px 24px; background: var(--surface);
+  border-bottom: 1px solid var(--border); align-items: center; flex-shrink: 0;
+}
+.fl { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+select {
+  background: var(--bg); border: 1px solid var(--border);
+  color: var(--text); font-family: var(--ff-mono); font-size: 11px;
+  padding: 5px 9px; border-radius: 3px; outline: none; cursor: pointer; transition: border-color .2s;
+}
+select:hover, select:focus { border-color: var(--accent); }
+.rg { display: flex; align-items: center; gap: 7px; }
+input[type=range] {
+  -webkit-appearance: none; width: 110px; height: 3px;
+  background: var(--border); border-radius: 2px; outline: none; cursor: pointer;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 12px;
+  border-radius: 50%; background: var(--accent); cursor: pointer;
+}
+.rv { color: var(--gold); min-width: 36px; text-align: center; font-size: 11px; }
+.btn {
+  padding: 5px 14px; border: 1px solid var(--border);
+  background: transparent; color: var(--muted);
+  font-family: var(--ff-mono); font-size: 11px;
+  border-radius: 3px; cursor: pointer; transition: all .2s;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* STATS */
+.stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 1px; background: var(--border); flex-shrink: 0; }
+.sc { background: var(--surface); padding: 16px 20px; position: relative; overflow: hidden; }
+.sc::before { content:''; position:absolute; top:0; left:0; width:3px; height:100%; }
+.sc:nth-child(1)::before { background:var(--accent); }
+.sc:nth-child(2)::before { background:var(--gold); }
+.sc:nth-child(3)::before { background:var(--teal); }
+.sc:nth-child(4)::before { background:var(--blue); }
+.sc:nth-child(5)::before { background:#a78bfa; }
+.sl { color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:1px; margin-bottom:5px; }
+.sv { font-family:var(--ff-head); font-size:24px; font-weight:800; line-height:1; }
+.sc:nth-child(1) .sv { color:var(--accent); }
+.sc:nth-child(2) .sv { color:var(--gold); }
+.sc:nth-child(3) .sv { color:var(--teal); }
+.sc:nth-child(4) .sv { color:var(--blue); }
+.sc:nth-child(5) .sv { color:#a78bfa; }
+.ss { color:var(--muted); font-size:9px; margin-top:3px; }
+
+/* MAIN GRID */
+.main-grid {
+  display: grid; grid-template-columns: 1fr 340px;
+  grid-template-rows: 480px 270px;
+  gap: 1px; background: var(--border); flex: 1;
+}
+.panel { background: var(--surface); position: relative; overflow: hidden; }
+.ph {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-bottom: 1px solid var(--border);
+  font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px;
+  color: var(--muted); background: rgba(13,17,23,.97);
+  position: absolute; top: 0; left: 0; right: 0; z-index: 10;
+}
+.ph strong { color: var(--text); font-weight: 500; }
+.pill { background: var(--border); padding: 1px 7px; border-radius: 20px; font-size: 9px; color: var(--gold); }
+
+/* MAP */
+#map { width:100%; height:100%; padding-top:38px; }
+.leaflet-tile-pane { filter: brightness(.4) contrast(1.15) saturate(.5); }
+.leaflet-popup-content-wrapper {
+  background:var(--surface); color:var(--text);
+  border:1px solid var(--border); border-radius:4px;
+  font-family:var(--ff-mono); font-size:11px; line-height:1.7;
+  box-shadow:0 4px 20px rgba(0,0,0,.6);
+}
+.leaflet-popup-tip { background:var(--surface); }
+.pt { font-family:var(--ff-head); font-size:13px; font-weight:700; }
+
+.map-legend {
+  position:absolute; bottom:18px; left:14px; z-index:500;
+  background:rgba(7,9,12,.88); border:1px solid var(--border);
+  padding:10px 14px; border-radius:4px;
+  font-size:10px; pointer-events:none;
+}
+.lt { color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:7px; font-size:9px; }
+.li { display:flex; align-items:center; gap:7px; margin-bottom:4px; }
+.ld { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+/* SIDEBAR */
+.sidebar { display:flex; flex-direction:column; gap:1px; background:var(--border); }
+.sidebar .panel { flex:1; }
+.cw { padding:46px 12px 12px; height:100%; }
+
+/* BOTTOM */
+.bottom-row {
+  grid-column: 1/-1;
+  display: grid; grid-template-columns: 1.6fr 1fr 340px;
+  gap: 1px; background: var(--border);
+}
+
+/* TABLE */
+.ts { overflow-y:auto; height:calc(100% - 38px); }
+table { width:100%; border-collapse:collapse; font-size:10px; }
+th {
+  text-align:left; padding:7px 10px; color:var(--muted); font-weight:400;
+  text-transform:uppercase; letter-spacing:.7px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface); position:sticky; top:0; z-index:1;
+}
+td { padding:6px 10px; border-bottom:1px solid rgba(26,35,45,.7); }
+tr:hover td { background:rgba(230,57,70,.04); }
+.badge { display:inline-block; padding:1px 6px; border-radius:2px; font-size:9px; }
+.br  { background:rgba(230,57,70,.15);  color:#e63946; }
+.bo  { background:rgba(255,159,28,.15); color:#ff9f1c; }
+.bt  { background:rgba(6,214,160,.15);  color:#06d6a0; }
+.bb  { background:rgba(88,166,230,.15); color:#58a6e6; }
+.bp  { background:rgba(167,139,250,.15);color:#a78bfa; }
+.by  { background:rgba(255,209,102,.15);color:#ffd166; }
+
+/* DISTRICTS */
+.ds { overflow-y:auto; height:calc(100% - 38px); }
+.dr { display:flex; align-items:center; padding:8px 14px; border-bottom:1px solid rgba(26,35,45,.7); transition:background .15s; }
+.dr:hover { background:rgba(230,57,70,.04); }
+.drk { color:var(--muted); font-size:9px; min-width:18px; }
+.drn { color:var(--text); min-width:96px; font-size:10px; }
+.dbw { flex:1; margin:0 10px; height:3px; background:var(--border); border-radius:2px; }
+.db  { height:100%; border-radius:2px; background:var(--accent); }
+.drc { color:var(--gold); font-size:11px; min-width:44px; text-align:right; }
+
+::-webkit-scrollbar { width:4px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+</style>
+</head>
+<body>
+
+<div id="loader">
+  <div class="loader-title">Baltimore <span>Crime</span> Intelligence</div>
+  <div class="progress-track"><div class="progress-bar" id="pb"></div></div>
+  <div class="loader-sub" id="ls">Connecting to Baltimore Open Data…</div>
+</div>
+
+<header>
+  <div class="logo"><span class="logo-dot"></span>Baltimore Crime Intelligence</div>
+  <div class="header-meta">
+    Source: <b>Baltimore City Open Data (ArcGIS)</b> &nbsp;|&nbsp;
+    Records: <b id="hdrCount">—</b> &nbsp;|&nbsp;
+    Range: <b id="hdrRange">—</b>
+  </div>
+</header>
+
+<div class="filters">
+  <span class="fl">Year</span>
+  <div class="rg">
+    <input type="range" id="yearFrom" min="1970" max="2023" value="1970" step="1" oninput="onRange()" />
+    <span class="rv" id="fv">1970</span>
+    <span style="color:var(--muted)">–</span>
+    <input type="range" id="yearTo" min="1971" max="2024" value="2024" step="1" oninput="onRange()" />
+    <span class="rv" id="tv">2024</span>
+  </div>
+  <span class="fl" style="margin-left:10px">Type</span>
+  <select id="selType" onchange="applyFilters()"><option value="">All Types</option></select>
+  <span class="fl" style="margin-left:10px">District</span>
+  <select id="selDist" onchange="applyFilters()"><option value="">All Districts</option></select>
+  <span class="fl" style="margin-left:10px">Map</span>
+  <button class="btn on" id="btnH" onclick="setMode('heat')">Heatmap</button>
+  <button class="btn"    id="btnD" onclick="setMode('dots')">Incidents</button>
+  <button class="btn" style="margin-left:auto;border-color:var(--teal);color:var(--teal)" onclick="applyFilters()">↻ Apply</button>
+</div>
+
+<div class="stats-row">
+  <div class="sc"><div class="sl">Total Incidents</div><div class="sv" id="s0">—</div><div class="ss" id="ss0">loading…</div></div>
+  <div class="sc"><div class="sl">Homicides</div><div class="sv" id="s1">—</div><div class="ss" id="ss1">—</div></div>
+  <div class="sc"><div class="sl">Shootings</div><div class="sv" id="s2">—</div><div class="ss" id="ss2">—</div></div>
+  <div class="sc"><div class="sl">Peak Year</div><div class="sv" id="s3">—</div><div class="ss" id="ss3">—</div></div>
+  <div class="sc"><div class="sl">Top Neighborhood</div><div class="sv" style="font-size:13px;padding-top:2px" id="s4">—</div><div class="ss" id="ss4">—</div></div>
+</div>
+
+<div class="main-grid">
+  <div class="panel">
+    <div class="ph"><strong>Incident Map</strong><span class="pill" id="mpill">HEATMAP</span></div>
+    <div id="map"></div>
+    <div class="map-legend" id="legend"></div>
+  </div>
+
+  <div class="sidebar">
+    <div class="panel">
+      <div class="ph"><strong>Crimes per Year</strong><span class="pill">TREND</span></div>
+      <div class="cw"><canvas id="cTrend"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><strong>By Type</strong><span class="pill">BREAKDOWN</span></div>
+      <div class="cw"><canvas id="cType"></canvas></div>
+    </div>
+  </div>
+
+  <div class="bottom-row">
+    <div class="panel">
+      <div class="ph"><strong>Recent Incidents</strong><span class="pill" id="tcnt">—</span></div>
+      <div class="ts">
+        <table><thead><tr>
+          <th>Date</th><th>Type</th><th>Neighborhood</th><th>Location</th><th>Weapon</th>
+        </tr></thead><tbody id="tbody"></tbody></table>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="ph"><strong>Monthly Pattern</strong><span class="pill">AVG</span></div>
+      <div class="cw"><canvas id="cMonth"></canvas></div>
+    </div>
+    <div class="panel">
+      <div class="ph"><strong>By District</strong><span class="pill">RANKED</span></div>
+      <div class="ds" id="distList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── API ──────────────────────────────────────────────
+const API = "https://services1.arcgis.com/UWYHeuuJISiGmgXx/arcgis/rest/services/Part1_Crime_Beta/FeatureServer/0/query";
+const PAGE = 2000, MAX_PAGES = 15;
+
+const COLORS = {
+  'HOMICIDE':             '#e63946',
+  'SHOOTING':             '#ff6b35',
+  'ROBBERY - CARJACKING': '#ffd166',
+  'ROBBERY - COMMERCIAL': '#ffc233',
+  'ROBBERY - RESIDENCE':  '#ffb000',
+  'ROBBERY - STREET':     '#f4a226',
+  'AGG. ASSAULT':         '#06d6a0',
+  'COMMON ASSAULT':       '#2ec4b6',
+  'BURGLARY':             '#58a6e6',
+  'LARCENY':              '#a78bfa',
+  'LARCENY FROM AUTO':    '#8b6fe8',
+  'AUTO THEFT':           '#64b4ff',
+  'ARSON':                '#ff9f1c',
+  'RAPE':                 '#f72585',
+};
+function col(t) {
+  if (!t) return '#5a6a78';
+  const u = t.toUpperCase();
+  for (const k of Object.keys(COLORS)) if (u.includes(k)) return COLORS[k];
+  return '#5a6a78';
+}
+function bc(t) {
+  if (!t) return 'bb';
+  const u = t.toUpperCase();
+  if (u.includes('HOMICIDE') || u.includes('SHOOTING')) return 'br';
+  if (u.includes('ROBBERY') || u.includes('ARSON'))     return 'bo';
+  if (u.includes('ASSAULT')) return 'bt';
+  if (u.includes('BURGLARY')) return 'bb';
+  if (u.includes('LARCENY') || u.includes('AUTO THEFT')) return 'bp';
+  return 'by';
+}
+
+// ── FETCH ────────────────────────────────────────────
+let rawData = [], parsed = [], filtered = [];
+
+async function fetchPage(offset) {
+  const p = new URLSearchParams({
+    outFields: 'CrimeDateTime,Description,Old_District,Neighborhood,Weapon,Location,Latitude,Longitude',
+    where: '1=1', f: 'json',
+    resultOffset: offset,
+    resultRecordCount: PAGE,
+    orderByFields: 'CrimeDateTime DESC'
+  });
+  const r = await fetch(`${API}?${p}`);
+  return r.json();
+}
+
+async function loadData() {
+  prog('Connecting to Baltimore Open Data…', 3);
+  let offset = 0, page = 0, more = true;
+  while (more && page < MAX_PAGES) {
+    const j = await fetchPage(offset);
+    const features = j.features || [];
+    rawData.push(...features.map(f => f.attributes));
+    offset += features.length;
+    page++;
+    prog(`Loaded ${rawData.length.toLocaleString()} records…`, Math.min(92, 3 + page / MAX_PAGES * 88));
+    if (!j.exceededTransferLimit || features.length < PAGE) more = false;
+  }
+  prog('Parsing & building dashboard…', 96);
+}
+
+function prog(msg, pct) {
+  document.getElementById('ls').textContent = msg;
+  document.getElementById('pb').style.width = pct + '%';
+}
+
+// ── PARSE ─────────────────────────────────────────────
+function parse(raw) {
+  return raw
+    .filter(d => d.Latitude && d.Longitude && d.CrimeDateTime)
+    .map(d => {
+      const dt = new Date(d.CrimeDateTime);
+      return {
+        year:  dt.getFullYear(),
+        month: dt.getMonth(),
+        date:  dt.toISOString().slice(0,10),
+        type:  (d.Description || 'UNKNOWN').trim().toUpperCase(),
+        dist:  (d.Old_District || 'UNKNOWN').trim().toUpperCase(),
+        hood:  (d.Neighborhood || '').trim(),
+        wpn:   (d.Weapon || 'NA').trim(),
+        loc:   (d.Location || '').trim(),
+        lat:   parseFloat(d.Latitude),
+        lng:   parseFloat(d.Longitude),
+      };
+    })
+    .filter(d => d.lat && d.lng && d.year >= 1970 && d.year <= 2030);
+}
+
+// ── MAP ───────────────────────────────────────────────
+const map = L.map('map', { center:[39.2904,-76.6122], zoom:12, zoomControl:false });
+L.control.zoom({ position:'bottomright' }).addTo(map);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution:'© OpenStreetMap', maxZoom:19 }).addTo(map);
+
+let hL = null, dL = null, mode = 'heat';
+
+function buildHeat(data) {
+  if (hL) map.removeLayer(hL);
+  if (dL) { map.removeLayer(dL); dL = null; }
+  hL = L.heatLayer(data.map(d=>[d.lat,d.lng,.5]), {
+    radius:16, blur:20, maxZoom:16,
+    gradient:{ .15:'#0a1628', .35:'#1a237e', .55:'#880d1e', .75:'#e63946', 1:'#fff7f7' }
+  }).addTo(map);
+}
+
+function buildDots(data) {
+  if (dL) map.removeLayer(dL);
+  if (hL) { map.removeLayer(hL); hL = null; }
+  dL = L.layerGroup();
+  const s = data.length > 2000 ? sample(data, 2000) : data;
+  s.forEach(d => {
+    const c = col(d.type);
+    const m = L.circleMarker([d.lat,d.lng],{ radius:4, fillColor:c, color:'transparent', fillOpacity:.72 });
+    m.bindPopup(`<div class="pt" style="color:${c}">${d.type}</div>
+      <div>📅 ${d.date}</div><div>📍 ${d.loc}</div>
+      <div>🏙 ${d.hood || d.dist}</div><div>🔫 ${d.wpn}</div>`);
+    dL.addLayer(m);
+  });
+  dL.addTo(map);
+}
+
+function sample(arr, n) {
+  const step = Math.ceil(arr.length/n);
+  return arr.filter((_,i)=>i%step===0).slice(0,n);
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('mpill').textContent = m==='heat' ? 'HEATMAP' : 'INCIDENTS';
+  document.getElementById('btnH').classList.toggle('on', m==='heat');
+  document.getElementById('btnD').classList.toggle('on', m==='dots');
+  m==='heat' ? buildHeat(filtered) : buildDots(filtered);
+}
+
+function buildLegend() {
+  document.getElementById('legend').innerHTML =
+    `<div class="lt">Crime Type</div>` +
+    Object.entries(COLORS).slice(0,8).map(([t,c])=>
+      `<div class="li"><div class="ld" style="background:${c}"></div>${t}</div>`
+    ).join('');
+}
+
+// ── CHARTS ───────────────────────────────────────────
+Chart.defaults.color = '#4d6173';
+Chart.defaults.borderColor = '#1a232d';
+Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+Chart.defaults.font.size = 10;
+
+let cTrend, cType, cMonth;
+
+function buildCharts(data) {
+  const yMap={}, tMap={}, mArr=new Array(12).fill(0);
+  data.forEach(d=>{
+    yMap[d.year]=(yMap[d.year]||0)+1;
+    tMap[d.type]=(tMap[d.type]||0)+1;
+    mArr[d.month]++;
+  });
+  const years=Object.keys(yMap).sort();
+  const topT=Object.entries(tMap).sort((a,b)=>b[1]-a[1]).slice(0,9);
+
+  if (cTrend) cTrend.destroy();
+  cTrend = new Chart(document.getElementById('cTrend').getContext('2d'),{
+    type:'line',
+    data:{ labels:years, datasets:[{
+      data:years.map(y=>yMap[y]),
+      borderColor:'#e63946', backgroundColor:'rgba(230,57,70,.07)',
+      borderWidth:1.5, pointRadius:0, fill:true, tension:.35
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ x:{ticks:{maxTicksLimit:7},grid:{color:'#111b24'}}, y:{ticks:{maxTicksLimit:4},grid:{color:'#111b24'}} }
+    }
+  });
+
+  if (cType) cType.destroy();
+  cType = new Chart(document.getElementById('cType').getContext('2d'),{
+    type:'doughnut',
+    data:{ labels:topT.map(t=>t[0]), datasets:[{
+      data:topT.map(t=>t[1]),
+      backgroundColor:topT.map(t=>col(t[0])),
+      borderColor:'#0d1117', borderWidth:2, hoverOffset:5
+    }]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'58%',
+      plugins:{ legend:{ position:'right', labels:{boxWidth:8,padding:8,font:{size:9}} } }
+    }
+  });
+
+  if (cMonth) cMonth.destroy();
+  cMonth = new Chart(document.getElementById('cMonth').getContext('2d'),{
+    type:'bar',
+    data:{ labels:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+      datasets:[{ data:mArr, backgroundColor:mArr.map((_,i)=>i>=5&&i<=8?'#e63946':'#1a2d3d'), borderRadius:2 }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{ x:{grid:{display:false}}, y:{ticks:{maxTicksLimit:4},grid:{color:'#111b24'}} }
+    }
+  });
+}
+
+// ── STATS ─────────────────────────────────────────────
+function updateStats(data) {
+  const tot = data.length;
+  const hom = data.filter(d=>d.type.includes('HOMICIDE')).length;
+  const sht = data.filter(d=>d.type.includes('SHOOTING')).length;
+  const yM={}, hM={};
+  data.forEach(d=>{
+    yM[d.year]=(yM[d.year]||0)+1;
+    if(d.hood) hM[d.hood]=(hM[d.hood]||0)+1;
+  });
+  const py = Object.keys(yM).sort((a,b)=>yM[b]-yM[a])[0]||'—';
+  const nh = Object.keys(hM).sort((a,b)=>hM[b]-hM[a])[0]||'—';
+  document.getElementById('s0').textContent  = tot.toLocaleString();
+  document.getElementById('ss0').textContent = `across ${Object.keys(yM).length} years`;
+  document.getElementById('s1').textContent  = hom.toLocaleString();
+  document.getElementById('ss1').textContent = `${((hom/tot)*100).toFixed(1)}% of total`;
+  document.getElementById('s2').textContent  = sht.toLocaleString();
+  document.getElementById('ss2').textContent = `${((sht/tot)*100).toFixed(1)}% of total`;
+  document.getElementById('s3').textContent  = py;
+  document.getElementById('ss3').textContent = `${(yM[py]||0).toLocaleString()} incidents`;
+  document.getElementById('s4').textContent  = nh;
+  document.getElementById('ss4').textContent = `${(hM[nh]||0).toLocaleString()} incidents`;
+}
+
+// ── TABLE ─────────────────────────────────────────────
+function renderTable(data) {
+  document.getElementById('tcnt').textContent = data.length.toLocaleString() + ' RECORDS';
+  document.getElementById('tbody').innerHTML = data.slice(0,60).map(d=>`
+    <tr>
+      <td style="color:var(--muted)">${d.date}</td>
+      <td><span class="badge ${bc(d.type)}">${d.type}</span></td>
+      <td>${d.hood||'—'}</td>
+      <td style="color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${d.loc}</td>
+      <td style="color:var(--muted)">${d.wpn}</td>
+    </tr>`).join('');
+}
+
+// ── DISTRICTS ────────────────────────────────────────
+function renderDistricts(data) {
+  const dM={};
+  data.forEach(d=>{ dM[d.dist]=(dM[d.dist]||0)+1; });
+  const sorted=Object.entries(dM).sort((a,b)=>b[1]-a[1]);
+  const mx=sorted[0]?.[1]||1;
+  document.getElementById('distList').innerHTML = sorted.map(([n,c],i)=>`
+    <div class="dr">
+      <div class="drk">#${i+1}</div>
+      <div class="drn">${n}</div>
+      <div class="dbw"><div class="db" style="width:${Math.round(c/mx*100)}%"></div></div>
+      <div class="drc">${c.toLocaleString()}</div>
+    </div>`).join('');
+}
+
+// ── FILTERS ───────────────────────────────────────────
+function populateFilters(data) {
+  const types=[...new Set(data.map(d=>d.type))].sort();
+  document.getElementById('selType').innerHTML =
+    '<option value="">All Types</option>' + types.map(t=>`<option>${t}</option>`).join('');
+  const dists=[...new Set(data.map(d=>d.dist))].filter(Boolean).sort();
+  document.getElementById('selDist').innerHTML =
+    '<option value="">All Districts</option>' + dists.map(d=>`<option>${d}</option>`).join('');
+  const years=data.map(d=>d.year).filter(Boolean);
+  const mn=Math.min(...years), mx=Math.max(...years);
+  const yf=document.getElementById('yearFrom'), yt=document.getElementById('yearTo');
+  yf.min=mn; yf.max=mx-1; yf.value=mn;
+  yt.min=mn+1; yt.max=mx; yt.value=mx;
+  document.getElementById('fv').textContent=mn;
+  document.getElementById('tv').textContent=mx;
+}
+
+let rtimer;
+function onRange() {
+  document.getElementById('fv').textContent = document.getElementById('yearFrom').value;
+  document.getElementById('tv').textContent = document.getElementById('yearTo').value;
+  clearTimeout(rtimer);
+  rtimer = setTimeout(applyFilters, 400);
+}
+
+function applyFilters() {
+  const from=+document.getElementById('yearFrom').value;
+  const to=+document.getElementById('yearTo').value;
+  const type=document.getElementById('selType').value;
+  const dist=document.getElementById('selDist').value;
+  filtered = parsed.filter(d=>
+    d.year>=from && d.year<=to &&
+    (!type || d.type===type) &&
+    (!dist || d.dist===dist)
+  );
+  updateStats(filtered);
+  buildCharts(filtered);
+  mode==='heat' ? buildHeat(filtered) : buildDots(filtered);
+  renderDistricts(filtered);
+  renderTable(filtered);
+}
+
+// ── INIT ──────────────────────────────────────────────
+(async () => {
+  try {
+    await loadData();
+    parsed = parse(rawData);
+    filtered = [...parsed];
+
+    populateFilters(parsed);
+    buildLegend();
+
+    const dates = parsed.map(d=>d.date).sort();
+    document.getElementById('hdrCount').textContent = parsed.length.toLocaleString();
+    document.getElementById('hdrRange').textContent =
+      dates.length ? `${dates[0]} → ${dates[dates.length-1]}` : '—';
+
+    updateStats(filtered);
+    buildCharts(filtered);
+    buildHeat(filtered);
+    renderDistricts(filtered);
+    renderTable(filtered);
+
+    const loader = document.getElementById('loader');
+    loader.classList.add('done');
+    setTimeout(()=>loader.style.display='none', 600);
+  } catch(e) {
+    document.getElementById('ls').textContent = '⚠ Error: ' + e.message;
+    console.error(e);
+  }
+})();
+</script>
+</body>
+</html>
